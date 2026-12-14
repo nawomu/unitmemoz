@@ -1,0 +1,14 @@
+{
+  "name": "UnitMemoZ 単価で比べる値段メモ",
+  "short_name": "UnitMemoZ",
+  "description": "量あたりの値段を比べて、お店ごとの値段を残すアプリ（試作）",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#171615",
+  "theme_color": "#171615",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

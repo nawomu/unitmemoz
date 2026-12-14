@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#171615">
+<link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest">
+<title>UnitMemoZ</title>
+<script>/* 見た目は描く前に決める（tanka_set.theme：auto / light / dark） */(function(){var t="auto";try{t=(JSON.parse(localStorage.getItem("tanka_set")||"{}").theme)||"auto"}catch(e){}var l=t==="light"||(t!=="dark"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches);if(l){document.documentElement.classList.add("light");document.querySelector("meta[name=theme-color]").content="#f5f3f0"}})();</script>
+<style>
+/* UnitMemoZ（試作、旧仮称タンカメモ）。BuyMemoZ の姉妹アプリ。単価で比べる・お店ごとの値段を残す。
+   データはこの端末の localStorage だけ（サーバーに送らない）。
+   色は BuyMemoZ と同じ地の色。目印の色だけ青みの緑（仮）。 */
+:root{color-scheme:dark;--bg:#171615;--card:#211f1d;--ink:#f2efec;--sub:#a39d96;--line:#34302c;
+  --accent:#2aa88a;--acc-text:#4cc9a8;--accent-ink:#fff;--soft:#1c332d;--warn:#ff8a80;--up:#ff8a80;--down:#7fd1a6;--field:#171615}
+html.light{color-scheme:light;--bg:#f5f3f0;--card:#fff;--ink:#1f1c19;--sub:#6d665f;--line:#e3ded7;
+  --accent:#167a65;--acc-text:#127060;--accent-ink:#fff;--soft:#dcf1ea;--warn:#c62828;--up:#c62828;--down:#1f7a4c;--field:#faf9f7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Segoe UI",sans-serif;font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto}
+.hd img{width:28px;height:28px;border-radius:7px;flex:none}
+.hd h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gear{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--sub);flex:none}
+.gear.on{color:var(--acc-text);background:var(--soft)}
+.gear svg{width:22px;height:22px}
+.seg{display:flex;gap:4px;max-width:640px;margin:8px auto 0;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:3px}
+.seg button{flex:1;min-width:0;font-size:14px;font-weight:600;padding:8px 4px;border-radius:8px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+main{max-width:640px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 40px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}
+.card h2{font-size:16px;margin:0 0 8px;padding-left:9px;border-left:4px solid var(--accent);line-height:1.25}
+.sub{color:var(--sub);font-size:13px;margin:2px 0 8px;line-height:1.5}
+input,select,textarea{font-size:16px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-width:0;width:100%;color:var(--ink)}
+select{padding:9px 6px}
+textarea{resize:vertical;min-height:60px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+label.f{display:block;font-size:12px;color:var(--sub);margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{font-size:15px;font-weight:700;padding:10px 16px;min-height:42px;border-radius:10px;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn.sm{font-size:14px;padding:7px 12px;min-height:38px}
+.btn.danger{background:transparent;color:var(--warn);border:1px solid var(--warn);font-weight:600}
+.btn.wide{width:100%}
+.brow{display:flex;gap:8px;flex-wrap:wrap}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g3{display:grid;grid-template-columns:1.1fr .9fr .8fr;gap:8px}
+.stack{display:grid;gap:10px}
+.msg{font-size:13px;color:var(--acc-text);min-height:1em;margin:6px 0 0}
+.msg.bad{color:var(--warn)}
+.warn{color:var(--warn);font-size:13px;margin:6px 0;line-height:1.45}
+.empty{color:var(--sub);text-align:center;padding:22px 8px;font-size:14px}
+.empty .btn{margin-top:12px}
+/* しぼり込み */
+.top{display:flex;gap:8px;align-items:center}
+.top input{flex:1}
+.top .btn{flex:none;white-space:nowrap}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 2px;margin:0 -2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font-size:13px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);white-space:nowrap}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.flt{display:grid;grid-template-columns:1fr .8fr 1.3fr;gap:6px;margin-top:8px}
+.flt select{font-size:13.5px;padding:7px 2px 7px 4px}
+.mode{display:flex;gap:4px;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:2px}
+.mode button{flex:1;min-width:0;font-size:13px;padding:7px 4px;border-radius:7px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode button.on{background:var(--soft);color:var(--acc-text);font-weight:700}
+.basis{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--sub);flex-wrap:wrap}
+.basis select{width:auto;font-size:13px;padding:5px 4px}
+/* 一覧 */
+.gh{display:flex;align-items:baseline;gap:6px;font-size:15px;font-weight:700;margin:16px 2px 6px}
+.gh small{color:var(--sub);font-weight:400;font-size:12.5px}
+.gh:first-child{margin-top:4px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rec{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);width:100%;text-align:left;min-height:58px}
+.rec:first-child{border-top:0}
+.rec.old{opacity:.5}
+.rec .rk{flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);font-size:13px;font-weight:700;color:var(--sub);display:flex;align-items:center;justify-content:center}
+.rec.best .rk{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.rb{flex:1;min-width:0}
+.rn{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sale{font-weight:400;font-size:12px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:1px}
+.rm{color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.rm.wrap{white-space:normal}
+.rm .pr{color:var(--ink);font-variant-numeric:tabular-nums}
+.df{font-size:12.5px;margin-left:6px;white-space:nowrap;display:inline-block}
+.df.up{color:var(--up)}.df.dn{color:var(--down)}.df.eq{color:var(--sub)}
+.rp{flex:none;text-align:right;font-variant-numeric:tabular-nums;max-width:40%}
+.rp b{font-size:17px;display:block;white-space:nowrap}
+.rec.best .rp b{color:var(--acc-text)}
+.rp small{font-size:11.5px;color:var(--sub);white-space:nowrap}
+.bestlbl{font-size:11px;font-weight:700;color:var(--acc-text);display:block}
+/* 前面の画面（記録・入力） */
+#sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sh{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}
+.sh .hd{gap:8px}
+.sh .hd b{flex:1;font-size:17px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lnk{color:var(--acc-text);font-size:15px;padding:8px 4px;min-width:64px;text-align:left;white-space:nowrap}
+.lnk.r{text-align:right}
+.big{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:4px}
+.big .bp{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.big .bu{text-align:right}
+.big .bu b{font-size:20px;color:var(--acc-text);display:block}
+.big .bu small{font-size:12px;color:var(--sub)}
+.facts{font-size:14px;color:var(--sub);line-height:1.6}
+.facts b{color:var(--ink);font-weight:600}
+.tagv{display:inline-block;font-size:12.5px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--acc-text);margin:0 4px 4px 0}
+.chart{width:100%;height:auto;display:block;margin:2px 0 6px}
+.hl{list-style:none;margin:0;padding:0}
+.hl li{display:grid;grid-template-columns:auto 1fr auto;gap:0 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.hl li:first-child{border-top:0}
+.hl li.old{opacity:.55}
+.hl .d{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hl .p{font-variant-numeric:tabular-nums}
+.hl .p b{font-size:15px}
+.hl .p small{color:var(--sub);font-size:12px;margin-left:6px}
+.hl .n{grid-column:2;font-size:12.5px;color:var(--sub)}
+.hl .x{grid-row:span 2;width:36px;height:36px;border-radius:50%;color:var(--sub);font-size:18px}
+/* タグの入力 */
+.tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:6px}
+.tagbox input{border:0;background:transparent;flex:1;min-width:120px;padding:4px}
+.tagbox input:focus{outline:0}
+.tagbox:focus-within{outline:2px solid var(--accent);outline-offset:-1px}
+.tg{display:inline-flex;align-items:center;gap:2px;font-size:13.5px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--soft);color:var(--acc-text)}
+.tg button{width:24px;height:24px;border-radius:50%;color:inherit;font-size:15px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sugg .chip{font-size:12.5px;padding:4px 10px}
+.prev{font-size:14px;padding:9px 2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* すぐ比べる */
+.it{border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 10px;position:relative}
+.it.best{border-color:var(--accent);background:var(--soft)}
+.it .tag{position:absolute;top:-1px;left:-1px;background:var(--line);color:var(--ink);font-weight:800;font-size:13px;border-radius:12px 0 10px 0;padding:3px 9px}
+.it.best .tag{background:var(--accent);color:var(--accent-ink)}
+.it .del{position:absolute;top:2px;right:2px;width:36px;height:36px;color:var(--sub);font-size:18px}
+.q4{display:grid;grid-template-columns:1.15fr 1fr .9fr .8fr;gap:6px;margin-top:22px}
+.q4 select{padding:9px 2px}
+.res{margin-top:8px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px;flex-wrap:wrap}
+.res b{font-size:17px}
+.res .rk2{font-weight:700;font-size:13px;color:var(--sub);white-space:nowrap}
+.it.best .res .rk2{color:var(--acc-text)}
+.res .keep{font-size:13px;color:var(--acc-text);padding:6px 0;text-decoration:underline;margin-left:auto}
+/* おまけ */
+.prop{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;gap:6px;align-items:center}
+.prop span{color:var(--sub);font-weight:700}
+.ans{margin-top:10px;padding:10px;border-radius:10px;background:var(--soft);font-size:15px;line-height:1.6}
+.ans b{font-size:18px}
+.rr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rr input{width:64px;flex:none}
+.rr span{color:var(--sub);font-weight:700}
+.tb{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+.tb td,.tb th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.tb th{color:var(--sub);font-weight:600;font-size:12px}
+.tb td:first-child,.tb th:first-child{text-align:left}
+/* 設定 */
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
+.setrow > span{font-size:14px}
+.setrow select{width:auto;max-width:60%}
+.ver{color:var(--sub);font-size:12px;text-align:center;margin:18px 0 0}
+@media (min-width:700px){main{padding-top:18px}}
+</style></head><body>
+<header>
+  <div class="hd"><img src="icon.svg" alt=""><h1 id="appname" data-i18n="app">UnitMemoZ</h1>
+    <button class="gear" id="b_set" type="button" data-i18n-aria="settings" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  <div class="seg" id="tabs"><button data-p="rec" type="button" data-i18n="tab_rec">記録</button><button data-p="quick" type="button" data-i18n="tab_quick">すぐ比べる</button><button data-p="tools" type="button" data-i18n="tab_tools">おまけ</button></div>
+</header>
+<main>
+<!-- 記録 -->
+<section data-p="rec">
+  <div class="card" id="fbox">
+    <div class="top"><input id="f_q" type="search" data-i18n-ph="search_ph" placeholder="商品・タグ・お店で探す"><button class="btn sm" id="b_add" type="button" data-i18n="add_rec">＋ 記録を足す</button></div>
+    <div class="chips" id="f_tags"></div>
+    <div class="flt">
+      <div><label class="f" for="f_store" data-i18n="f_store">お店</label><select id="f_store"></select></div>
+      <div><label class="f" for="f_period" data-i18n="f_period">いつから</label><select id="f_period"></select></div>
+      <div><label class="f" for="f_sort" data-i18n="f_sort">並べる</label><select id="f_sort"></select></div>
+    </div>
+    <div class="mode" id="f_view"><button data-v="name" type="button" data-i18n="v_name">商品ごと</button><button data-v="tag" type="button" data-i18n="v_tag">タグごと</button><button data-v="all" type="button" data-i18n="v_all">全部を1列で</button></div>
+    <div class="basis"><span data-i18n="basis">単価の基準</span><select id="bw" aria-label="w"></select><select id="bv" aria-label="v"></select><span id="bc"></span></div>
+  </div>
+  <div id="list"></div>
+  <p class="sub" id="oldnote" data-i18n="old_note">半年より前の値段は薄く出します。</p>
+</section>
+<!-- すぐ比べる -->
+<section data-p="quick" hidden>
+  <div class="card"><h2 data-i18n="q_title">どれが安い？</h2>
+    <p class="sub" data-i18n="q_sub">値段と量を入れると、単価で比べます。ここで入れたものは記録に残りません。</p>
+    <div id="q_list"></div>
+    <div id="q_warn" class="warn" hidden></div>
+    <div class="brow"><button class="btn ghost sm" id="q_add" type="button" data-i18n="q_add">＋ 比べる物を足す</button><button class="btn ghost sm" id="q_clr" type="button" data-i18n="q_clr">全部消す</button></div>
+    <div class="basis"><span data-i18n="basis">単価の基準</span><select id="qbw" aria-label="w"></select><select id="qbv" aria-label="v"></select></div>
+  </div>
+</section>
+<!-- おまけ -->
+<section data-p="tools" hidden>
+  <div class="card"><h2>a : b = c : X</h2>
+    <p class="sub" data-i18n="r_sub">4つのうち3つを入れると、空いている所が出ます。</p>
+    <div class="prop"><input id="p_a" inputmode="decimal" placeholder="a"><span>:</span><input id="p_b" inputmode="decimal" placeholder="b"><span>=</span><input id="p_c" inputmode="decimal" placeholder="c"><span>:</span><input id="p_d" inputmode="decimal" placeholder="X"></div>
+    <div class="ans" id="p_ans"></div>
+  </div>
+  <div class="card"><h2 data-i18n="n_title">何対何対何</h2>
+    <p class="sub" data-i18n="n_sub">比を入れて、合計で分けるか、どれか1つの数を決めます。</p>
+    <div class="rr" id="r_in"></div>
+    <div class="brow" style="margin-top:8px"><button class="btn ghost sm" id="r_add" type="button" data-i18n="n_add">＋ 足す</button><button class="btn ghost sm" id="r_sub" type="button" data-i18n="n_del">− へらす</button></div>
+    <div class="mode" id="r_mode"><button data-m="sum" class="on" type="button" data-i18n="n_sum">合計を分ける</button><button data-m="one" type="button" data-i18n="n_one">1つを決める</button></div>
+    <div id="r_sumrow" style="margin-top:8px"><label class="f" for="r_sum" data-i18n="n_total">合計</label><input id="r_sum" inputmode="decimal" placeholder="1000"></div>
+    <div id="r_onerow" hidden style="margin-top:8px"><div class="g2"><div><label class="f" for="r_which" data-i18n="n_which">どれを</label><select id="r_which"></select></div><div><label class="f" for="r_one" data-i18n="n_val">いくつにする</label><input id="r_one" inputmode="decimal" placeholder="150"></div></div></div>
+    <table class="tb" id="r_tb"></table>
+  </div>
+  <div class="card"><h2 data-i18n="pc_title">割合</h2>
+    <div class="mode" id="c_mode"><button data-m="pct" class="on" type="button" data-i18n="pc_pct">a は b の何%</button><button data-m="of" type="button" data-i18n="pc_of">b の p% は</button><button data-m="chg" type="button" data-i18n="pc_chg">a→b 何%増えた</button></div>
+    <div class="g2" style="margin-top:8px"><div><label class="f" id="c_l1" for="c_1">a</label><input id="c_1" inputmode="decimal"></div><div><label class="f" id="c_l2" for="c_2">b</label><input id="c_2" inputmode="decimal"></div></div>
+    <div class="ans" id="c_ans"></div>
+  </div>
+</section>
+<!-- 設定 -->
+<section data-p="set" hidden>
+  <div class="card"><h2 data-i18n="settings">設定</h2>
+    <div class="setrow"><span data-i18n="lang">言語</span><select id="s_lang"><option value="" data-i18n="lang_auto">自動</option><option value="ja">日本語</option><option value="en">English</option><option value="de">Deutsch</option></select></div>
+    <div class="setrow"><span data-i18n="theme">見た目</span></div>
+    <div class="mode" id="s_theme"><button data-t="auto" type="button" data-i18n="th_auto">自動</button><button data-t="light" type="button" data-i18n="th_light">明るい</button><button data-t="dark" type="button" data-i18n="th_dark">暗い</button></div>
+  </div>
+  <div class="card"><h2 data-i18n="basis">単価の基準</h2>
+    <p class="sub" data-i18n="basis_sub">一覧と「すぐ比べる」の単価を、この量あたりで出します。数で売る物は1つあたりです。</p>
+    <div class="setrow"><span data-i18n="k_w">重さ</span><select id="s_bw"></select></div>
+    <div class="setrow"><span data-i18n="k_v">量</span><select id="s_bv"></select></div>
+  </div>
+  <div class="card"><h2 data-i18n="data">データ</h2>
+    <p class="sub" data-i18n="data_sub">記録はこの端末の中だけに保存します。サーバーには送りません。</p>
+    <div class="brow"><button class="btn ghost sm" id="s_exp" type="button" data-i18n="export">書き出す（JSON）</button><button class="btn ghost sm" id="s_impb" type="button" data-i18n="import">読み込む（JSON）</button><input type="file" id="s_imp" accept="application/json,.json" hidden></div>
+    <div class="brow" style="margin-top:8px"><button class="btn ghost sm" id="s_sample" type="button" data-i18n="sample_btn">見本のデータを入れる</button></div>
+    <div class="msg" id="s_msg"></div>
+  </div>
+  <div class="card"><h2 data-i18n="delall">全部消す</h2>
+    <p class="sub" data-i18n="delall_sub">この端末の記録を全部消します。消す前に書き出しておくと、あとで戻せます。</p>
+    <button class="btn danger sm" id="s_del" type="button" data-i18n="delall">全部消す</button>
+  </div>
+  <p class="ver" data-i18n="about">UnitMemoZ 試作 0.1</p>
+</section>
+</main>
+<div id="sheet" hidden></div>
+<script>
+'use strict';
+/* ========== 言葉（日本語・English・Deutsch） ========== */
+const D = {
+ja:{app:'UnitMemoZ',tab_rec:'記録',tab_quick:'すぐ比べる',tab_tools:'おまけ',settings:'設定',back:'‹ もどる',
+ add_rec:'＋ 記録を足す',search_ph:'商品・タグ・お店で探す',f_store:'お店',all_stores:'全部のお店',f_period:'いつから',
+ p_0:'全部',p_31:'1か月',p_92:'3か月',p_183:'半年',p_366:'1年',f_sort:'並べる',s_up:'単価の安い順',s_down:'単価の高い順',s_price:'値段の安い順',s_new:'新しい順',
+ all_tags:'全部',v_name:'商品ごと',v_tag:'タグごと',v_all:'全部を1列で',basis:'単価の基準',k_w:'重さ',k_v:'量',k_c:'数',
+ per:'{b}あたり',one:'1つ',cnt_items:'{n}件',mixed:'重さ・量・数の単位が混ざっています。同じ種類どうしで順位をつけています。',
+ no_tag:'タグなし',no_store:'お店なし',empty:'まだ記録がありません。「＋ 記録を足す」から入れられます。',empty_f:'合う記録がありません。',
+ sample_btn:'見本のデータを入れる',old_note:'半年より前の値段は薄く出します。',best:'いちばん安い',
+ diff_up:'前より +{d}',diff_dn:'前より −{d}',diff_eq:'前と同じ',
+ edit:'直す',change_price:'値段を変える',new_price:'新しい値段',date:'日付',note_opt:'メモ（なくてよい）',enter:'入れる',
+ history:'これまでの値段（{n}件）',del_entry_q:'{date} の {price} を消しますか？',del_rec:'この記録を消す',
+ del_rec_q:'「{name}」の記録を消しますか？値段の履歴も消えます。',last_entry:'値段が1つだけのときは消せません。記録ごと消してください。',
+ new_rec:'記録を足す',edit_rec:'記録を直す',name:'商品名',name_ph:'例：水',tags:'タグ',tag_ph:'タグを入れて Enter',
+ sale:'売り方',amt:'1つの量',unit:'単位',cnt:'入数',store:'お店',store_ph:'例：Aスーパー',place:'お店の場所',place_ph:'例：駅前',memo:'メモ',
+ price:'値段',first_price:'値段',save:'残す',cancel:'やめる',need:'商品名・1つの量・値段を入れてください。',need_e:'商品名と1つの量を入れてください。',
+ unitp:'単価',need_price:'値段を入れてください。',added:'入れました',
+ q_title:'どれが安い？',q_sub:'値段と量を入れると、単価で比べます。ここで入れたものは記録に残りません。',q_add:'＋ 比べる物を足す',q_clr:'全部消す',
+ q_keep:'記録に残す',q_need:'値段と量を入れてください',q_mixed:'重さ・量・数が混ざっています。同じ種類の単位どうしで比べてください。',pct_higher:'{p}% 高い',
+ r_sub:'4つのうち3つを入れると、空いている所が出ます。',r_need3:'3つ入れてください',r_need_empty:'空いている所を1つ作ってください',div0:'0 で割れないので出せません',
+ n_title:'何対何対何',n_sub:'比を入れて、合計で分けるか、どれか1つの数を決めます。',n_add:'＋ 足す',n_del:'− へらす',n_sum:'合計を分ける',n_one:'1つを決める',
+ n_total:'合計',n_which:'どれを',n_val:'いくつにする',n_need:'比を全部入れてください',th_ratio:'比',th_share:'全体の',th_split:'分けると',th_then:'すると',
+ pc_title:'割合',pc_pct:'a は b の何%',pc_of:'b の p% は',pc_chg:'a→b 何%変わった',pc_need2:'2つ入れてください',
+ pc_r_pct:'{a} は {b} の <b>{r}%</b>',pc_r_of:'{x} の {p}% は <b>{r}</b>',pc_r_chg:'{a} → {b} は <b>{c}%</b>',pc_zero:'前が 0 なので出せません',
+ pc_l:{pct:['a','b'],of:['b','p（%）'],chg:['a（前）','b（後）']},
+ lang:'言語',lang_auto:'自動',theme:'見た目',th_auto:'自動',th_light:'明るい',th_dark:'暗い',
+ basis_sub:'一覧と「すぐ比べる」の単価を、この量あたりで出します。数で売る物は1つあたりです。',
+ data:'データ',data_sub:'記録はこの端末の中だけに保存します。サーバーには送りません。',export:'書き出す（JSON）',import:'読み込む（JSON）',
+ imp_q:'読み込むと、今の記録（{n}件）は、読み込む記録（{m}件）に置き換わります。よいですか？',imp_ok:'{m}件を読み込みました。',
+ imp_bad:'読み込めませんでした。このアプリで書き出した JSON を選んでください。',exp_ok:'書き出しました（{n}件）。',
+ sample_q:'見本のデータ（{n}件）を足しますか？',sample_ok:'見本のデータを{n}件入れました。',
+ delall:'全部消す',delall_sub:'この端末の記録を全部消します。消す前に書き出しておくと、あとで戻せます。',delall_q:'記録を全部消しますか？もとに戻せません。',delall_ok:'全部消しました。',
+ about:'UnitMemoZ 単価で比べる値段メモ 試作 0.1（BuyMemoZ の姉妹アプリ）',
+ u:{g:'g',kg:'kg',ml:'ml',L:'L',pc:'個',sheet:'枚',bottle:'本',bag:'袋'},
+ sl:{single:'単品',set:'セット',box:'箱入り',portion:'小分け',bulk:'まとめ買い',other:'そのほか'}},
+en:{app:'UnitMemoZ',tab_rec:'Records',tab_quick:'Quick compare',tab_tools:'Extras',settings:'Settings',back:'‹ Back',
+ add_rec:'+ Add record',search_ph:'Search product, tag, store',f_store:'Store',all_stores:'All stores',f_period:'Period',
+ p_0:'All',p_31:'1 month',p_92:'3 months',p_183:'6 months',p_366:'1 year',f_sort:'Sort',s_up:'Unit price ↑',s_down:'Unit price ↓',s_price:'Price ↑',s_new:'Newest',
+ all_tags:'All',v_name:'By product',v_tag:'By tag',v_all:'One list',basis:'Unit price per',k_w:'Weight',k_v:'Volume',k_c:'Count',
+ per:'per {b}',one:'1 pc',cnt_items:'{n}',mixed:'Weight, volume and count units are mixed. Ranked within each kind.',
+ no_tag:'No tag',no_store:'No store',empty:'No records yet. Use “+ Add record” to add one.',empty_f:'No matching records.',
+ sample_btn:'Load sample data',old_note:'Prices older than 6 months are shown faded.',best:'Cheapest',
+ diff_up:'+{d} vs. before',diff_dn:'−{d} vs. before',diff_eq:'Same as before',
+ edit:'Edit',change_price:'Change price',new_price:'New price',date:'Date',note_opt:'Note (optional)',enter:'Add',
+ history:'Price history ({n})',del_entry_q:'Delete {price} on {date}?',del_rec:'Delete this record',
+ del_rec_q:'Delete “{name}”? Its price history is deleted too.',last_entry:'The only price cannot be deleted. Delete the whole record instead.',
+ new_rec:'Add record',edit_rec:'Edit record',name:'Product',name_ph:'e.g. Water',tags:'Tags',tag_ph:'Type a tag, press Enter',
+ sale:'Sold as',amt:'Amount each',unit:'Unit',cnt:'Pack count',store:'Store',store_ph:'e.g. Store A',place:'Store location',place_ph:'e.g. Station',memo:'Memo',
+ price:'Price',first_price:'Price',save:'Save',cancel:'Cancel',need:'Enter product, amount and price.',need_e:'Enter product and amount.',
+ unitp:'Unit price',need_price:'Enter a price.',added:'Added',
+ q_title:'Which is cheaper?',q_sub:'Enter price and amount to compare unit prices. Items here are not saved as records.',q_add:'+ Add item',q_clr:'Clear all',
+ q_keep:'Save as record',q_need:'Enter price and amount',q_mixed:'Weight, volume and count are mixed. Compare units of the same kind.',pct_higher:'{p}% more',
+ r_sub:'Fill in three of the four; the empty one is calculated.',r_need3:'Enter three values',r_need_empty:'Leave one field empty',div0:'Cannot divide by 0',
+ n_title:'Ratio split',n_sub:'Enter a ratio, then split a total or fix one value.',n_add:'+ Add',n_del:'− Remove',n_sum:'Split a total',n_one:'Fix one value',
+ n_total:'Total',n_which:'Which',n_val:'Value',n_need:'Enter all ratio values',th_ratio:'Ratio',th_share:'Share',th_split:'Split',th_then:'Result',
+ pc_title:'Percentage',pc_pct:'a is ?% of b',pc_of:'p% of b',pc_chg:'Change a→b',pc_need2:'Enter two values',
+ pc_r_pct:'{a} is <b>{r}%</b> of {b}',pc_r_of:'{p}% of {x} is <b>{r}</b>',pc_r_chg:'{a} → {b}: <b>{c}%</b>',pc_zero:'Cannot calculate: before is 0',
+ pc_l:{pct:['a','b'],of:['b','p (%)'],chg:['a (before)','b (after)']},
+ lang:'Language',lang_auto:'Auto',theme:'Appearance',th_auto:'Auto',th_light:'Light',th_dark:'Dark',
+ basis_sub:'Unit prices in the list and in Quick compare use this amount. Items sold by count use per piece.',
+ data:'Data',data_sub:'Records are stored only on this device. Nothing is sent to a server.',export:'Export (JSON)',import:'Import (JSON)',
+ imp_q:'Importing replaces the current records ({n}) with the imported records ({m}). Continue?',imp_ok:'Imported {m} records.',
+ imp_bad:'Could not import. Choose a JSON file exported from this app.',exp_ok:'Exported {n} records.',
+ sample_q:'Add sample data ({n} records)?',sample_ok:'Added {n} sample records.',
+ delall:'Delete all',delall_sub:'Deletes all records on this device. Export first if you want to restore them later.',delall_q:'Delete all records? This cannot be undone.',delall_ok:'All records deleted.',
+ about:'UnitMemoZ: Unit Price Compare, prototype 0.1 (sister app of BuyMemoZ)',
+ u:{g:'g',kg:'kg',ml:'ml',L:'L',pc:'pc',sheet:'sheet',bottle:'bottle',bag:'bag'},
+ sl:{single:'Single',set:'Set',box:'Box',portion:'Small packs',bulk:'Bulk',other:'Other'}},
+de:{app:'UnitMemoZ',tab_rec:'Einträge',tab_quick:'Vergleich',tab_tools:'Extras',settings:'Einstellungen',back:'‹ Zurück',
+ add_rec:'+ Eintrag',search_ph:'Produkt, Tag, Laden suchen',f_store:'Laden',all_stores:'Alle Läden',f_period:'Zeitraum',
+ p_0:'Alle',p_31:'1 Monat',p_92:'3 Monate',p_183:'6 Monate',p_366:'1 Jahr',f_sort:'Sortieren',s_up:'Grundpreis ↑',s_down:'Grundpreis ↓',s_price:'Preis ↑',s_new:'Neueste',
+ all_tags:'Alle',v_name:'Nach Produkt',v_tag:'Nach Tag',v_all:'Eine Liste',basis:'Grundpreis pro',k_w:'Gewicht',k_v:'Volumen',k_c:'Anzahl',
+ per:'pro {b}',one:'1 Stk.',cnt_items:'{n}',mixed:'Gewichts-, Volumen- und Stückeinheiten sind gemischt. Rangfolge je Art.',
+ no_tag:'Ohne Tag',no_store:'Kein Laden',empty:'Noch keine Einträge. Mit „+ Eintrag“ anlegen.',empty_f:'Keine passenden Einträge.',
+ sample_btn:'Beispieldaten laden',old_note:'Preise älter als 6 Monate werden blass angezeigt.',best:'Am günstigsten',
+ diff_up:'+{d} ggü. vorher',diff_dn:'−{d} ggü. vorher',diff_eq:'Wie vorher',
+ edit:'Bearbeiten',change_price:'Preis ändern',new_price:'Neuer Preis',date:'Datum',note_opt:'Notiz (optional)',enter:'Eintragen',
+ history:'Preisverlauf ({n})',del_entry_q:'{price} vom {date} löschen?',del_rec:'Diesen Eintrag löschen',
+ del_rec_q:'„{name}“ löschen? Der Preisverlauf wird auch gelöscht.',last_entry:'Der einzige Preis kann nicht gelöscht werden. Bitte den ganzen Eintrag löschen.',
+ new_rec:'Eintrag anlegen',edit_rec:'Eintrag bearbeiten',name:'Produkt',name_ph:'z. B. Wasser',tags:'Tags',tag_ph:'Tag eingeben, Enter',
+ sale:'Verkauft als',amt:'Menge je Stück',unit:'Einheit',cnt:'Stückzahl',store:'Laden',store_ph:'z. B. Markt A',place:'Ort des Ladens',place_ph:'z. B. Bahnhof',memo:'Notiz',
+ price:'Preis',first_price:'Preis',save:'Speichern',cancel:'Abbrechen',need:'Produkt, Menge und Preis eingeben.',need_e:'Produkt und Menge eingeben.',
+ unitp:'Grundpreis',need_price:'Preis eingeben.',added:'Eingetragen',
+ q_title:'Was ist günstiger?',q_sub:'Preis und Menge eingeben, um Grundpreise zu vergleichen. Diese Angaben werden nicht als Einträge gespeichert.',q_add:'+ Artikel',q_clr:'Alles leeren',
+ q_keep:'Als Eintrag speichern',q_need:'Preis und Menge eingeben',q_mixed:'Gewicht, Volumen und Anzahl sind gemischt. Bitte gleiche Einheitenarten vergleichen.',pct_higher:'{p} % teurer',
+ r_sub:'Drei von vier Werten eingeben; der leere wird berechnet.',r_need3:'Drei Werte eingeben',r_need_empty:'Ein Feld leer lassen',div0:'Division durch 0 nicht möglich',
+ n_title:'Verhältnis aufteilen',n_sub:'Verhältnis eingeben, dann eine Summe aufteilen oder einen Wert festlegen.',n_add:'+ Mehr',n_del:'− Weniger',n_sum:'Summe aufteilen',n_one:'Einen Wert festlegen',
+ n_total:'Summe',n_which:'Welcher',n_val:'Wert',n_need:'Alle Verhältniswerte eingeben',th_ratio:'Verh.',th_share:'Anteil',th_split:'Aufgeteilt',th_then:'Ergebnis',
+ pc_title:'Prozent',pc_pct:'a ist ?% von b',pc_of:'p % von b',pc_chg:'Änderung a→b',pc_need2:'Zwei Werte eingeben',
+ pc_r_pct:'{a} sind <b>{r} %</b> von {b}',pc_r_of:'{p} % von {x} sind <b>{r}</b>',pc_r_chg:'{a} → {b}: <b>{c} %</b>',pc_zero:'Nicht berechenbar: vorher ist 0',
+ pc_l:{pct:['a','b'],of:['b','p (%)'],chg:['a (vorher)','b (nachher)']},
+ lang:'Sprache',lang_auto:'Automatisch',theme:'Darstellung',th_auto:'Automatisch',th_light:'Hell',th_dark:'Dunkel',
+ basis_sub:'Grundpreise in der Liste und im Schnellvergleich beziehen sich auf diese Menge. Stückware: pro Stück.',
+ data:'Daten',data_sub:'Einträge werden nur auf diesem Gerät gespeichert. Es wird nichts an einen Server gesendet.',export:'Exportieren (JSON)',import:'Importieren (JSON)',
+ imp_q:'Beim Import werden die aktuellen Einträge ({n}) durch die importierten ({m}) ersetzt. Fortfahren?',imp_ok:'{m} Einträge importiert.',
+ imp_bad:'Import nicht möglich. Bitte eine aus dieser App exportierte JSON-Datei wählen.',exp_ok:'{n} Einträge exportiert.',
+ sample_q:'Beispieldaten ({n} Einträge) hinzufügen?',sample_ok:'{n} Beispieleinträge hinzugefügt.',
+ delall:'Alles löschen',delall_sub:'Löscht alle Einträge auf diesem Gerät. Vorher exportieren, um sie später wiederherzustellen.',delall_q:'Alle Einträge löschen? Das kann nicht rückgängig gemacht werden.',delall_ok:'Alle Einträge gelöscht.',
+ about:'UnitMemoZ: Grundpreis-Vergleich, Prototyp 0.1 (Schwester-App von BuyMemoZ)',
+ u:{g:'g',kg:'kg',ml:'ml',L:'L',pc:'Stk.',sheet:'Blatt',bottle:'Fl.',bag:'Btl.'},
+ sl:{single:'Einzeln',set:'Set',box:'Karton',portion:'Kleinpackung',bulk:'Großpackung',other:'Sonstiges'}}
+};
+let LANG = 'ja';
+const t = (k, v) => { let s = (D[LANG] && D[LANG][k]) ?? D.ja[k] ?? k; if (v && typeof s === 'string') s = s.replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m); return s; };
+const LOC = () => ({ja:'ja-JP', en:'en-US', de:'de-DE'})[LANG];
+
+/* ========== 道具 ========== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，円¥€$\s]/g, '')); return isFinite(n) ? n : NaN; };
+const ok = n => isFinite(n) && n > 0;
+const fmt = (n, d = 2) => isFinite(n) ? (+n.toFixed(d)).toLocaleString(LOC(), {maximumFractionDigits: d}) : '―';
+const yen = (n, d = 2) => !isFinite(n) ? '―' : LANG === 'ja' ? fmt(n, d) + '円' : LANG === 'de' ? fmt(n, d) + ' ¥' : '¥' + fmt(n, d);
+const LS = {get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }};
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const dayAdd = n => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const ageDays = s => (Date.now() - new Date(s + 'T12:00:00')) / 864e5;
+const fdate = s => { if (!s) return ''; const [y, m, d] = s.split('-'); return LANG === 'de' ? `${d}.${m}.${y}` : `${y}/${m}/${d}`; };
+const placeTxt = p => !p ? '' : LANG === 'ja' ? `（${esc(p)}）` : ` (${esc(p)})`;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ========== 単位と単価 ========== */
+// [キー, 基本の単位に直す倍数, 種類 w=重さ v=量 c=数]
+const UNITS = [['g',1,'w'],['kg',1000,'w'],['ml',1,'v'],['L',1000,'v'],['pc',1,'c'],['sheet',1,'c'],['bottle',1,'c'],['bag',1,'c']];
+const U = Object.fromEntries(UNITS.map(u => [u[0], u]));
+const BASIS = {w:[['1g',1],['100g',100],['1kg',1000]], v:[['100ml',100],['500ml',500],['1L',1000]]};
+const SALES = ['single','set','box','portion','bulk','other'];
+const uname = k => t('u')[k] || k;
+const unitOpts = sel => UNITS.map(u => `<option value="${u[0]}"${u[0] === sel ? ' selected' : ''}>${esc(uname(u[0]))}</option>`).join('');
+let SET = Object.assign({lang:'', theme:'auto', bw:'100g', bv:'100ml'}, LS.get('tanka_set', {}));
+const basisVal = kind => kind === 'c' ? 1 : (BASIS[kind].find(b => b[0] === SET['b' + kind]) || BASIS[kind][1])[1];
+const basisName = kind => kind === 'c' ? t('one') : SET['b' + kind];
+const perLabel = kind => t('per', {b: basisName(kind)});
+// 単価 ＝ 値段 ÷（1つの量 × 入数 を g・ml・個 に直した量）× 基準の量
+function unitPrice(price, amt, unit, cnt){
+  const u = U[unit] || U.g, c = ok(cnt) ? cnt : 1;
+  if (!ok(price) || !ok(amt)) return {v: NaN, kind: u[2]};
+  return {v: price / (amt * u[1] * c) * basisVal(u[2]), kind: u[2]};
+}
+
+/* ========== データ ========== */
+// 記録：{id, name, tags[], sale, amt, unit, cnt, store, place, memo, hist:[{id, date, price, note, t}], created}
+let recs = LS.get('tanka_recs', []);
+const save = () => LS.set('tanka_recs', recs);
+const saveSet = () => LS.set('tanka_set', SET);
+// 値段の並び：日付の古い順（同じ日は入れた順）
+const histSorted = r => r.hist.slice().sort((a, b) => a.date.localeCompare(b.date) || (a.t || 0) - (b.t || 0));
+function latest(r){ const h = histSorted(r); return {cur: h[h.length - 1], prev: h[h.length - 2], n: h.length}; }
+function diffHtml(cur, prev){
+  if (!cur || !prev) return '';
+  const d = cur.price - prev.price;
+  if (Math.abs(d) < 1e-9) return `<span class="df eq">${esc(t('diff_eq'))}</span>`;
+  return `<span class="df ${d > 0 ? 'up' : 'dn'}">${esc(t(d > 0 ? 'diff_up' : 'diff_dn', {d: yen(Math.abs(d))}))}</span>`;
+}
+function normRec(r){
+  if (!r || typeof r !== 'object' || !r.name || !Array.isArray(r.hist)) return null;
+  const hist = r.hist.filter(h => h && ok(+h.price) && /^\d{4}-\d{2}-\d{2}$/.test(h.date || '')).map((h, i) => ({id: String(h.id || uid()), date: h.date, price: +h.price, note: String(h.note || ''), t: +h.t || i}));
+  if (!hist.length || !U[r.unit] || !ok(+r.amt)) return null;
+  return {id: String(r.id || uid()), name: String(r.name), tags: Array.isArray(r.tags) ? r.tags.map(String).filter(Boolean) : [], sale: SALES.includes(r.sale) ? r.sale : 'single',
+    amt: +r.amt, unit: r.unit, cnt: ok(+r.cnt) ? +r.cnt : 1, store: String(r.store || ''), place: String(r.place || ''), memo: String(r.memo || ''), hist, created: +r.created || Date.now()};
+}
+
+/* ========== 見本のデータ ========== */
+const SAMPLE_TXT = {
+  ja:{water:'水',milk:'牛乳',coffee:'コーヒー豆',beer:'ビール',tw:'水',tm:'牛乳',tc:'コーヒー',tb:'ビール',A:'Aスーパー',B:'Bドラッグ',C:'Cマート',pA:'駅前',pB:'国道沿い',pC:'本町',sale:'特売',pts:'ポイント5倍'},
+  en:{water:'Water',milk:'Milk',coffee:'Coffee beans',beer:'Beer',tw:'Water',tm:'Milk',tc:'Coffee',tb:'Beer',A:'Store A',B:'Drugstore B',C:'Mart C',pA:'Station',pB:'Highway',pC:'Downtown',sale:'Sale',pts:'5x points'},
+  de:{water:'Wasser',milk:'Milch',coffee:'Kaffeebohnen',beer:'Bier',tw:'Wasser',tm:'Milch',tc:'Kaffee',tb:'Bier',A:'Markt A',B:'Drogerie B',C:'Laden C',pA:'Bahnhof',pB:'Landstraße',pC:'Innenstadt',sale:'Angebot',pts:'5-fach Punkte'}};
+function sampleRecs(){
+  const s = SAMPLE_TXT[LANG] || SAMPLE_TXT.ja;
+  const mk = (name, tag, sale, amt, unit, cnt, st, hs) => ({id: uid(), name: s[name], tags: [s[tag]], sale, amt, unit, cnt, store: s[st], place: s['p' + st], memo: '', created: Date.now(),
+    hist: hs.map(([d, p, n], i) => ({id: uid(), date: dayAdd(d), price: p, note: n ? s[n] : '', t: i}))});
+  return [
+    mk('water','tw','single',2,'L',1,'A',[[-120,98],[-40,88,'sale'],[-3,92]]),
+    mk('water','tw','box',500,'ml',24,'B',[[-90,1780],[-10,1680]]),
+    mk('milk','tm','single',1000,'ml',1,'A',[[-100,238],[-30,228,'sale'],[-2,248]]),
+    mk('milk','tm','single',1000,'ml',1,'C',[[-230,215],[-200,225]]),
+    mk('coffee','tc','single',200,'g',1,'C',[[-80,698],[-7,798]]),
+    mk('coffee','tc','bulk',500,'g',1,'A',[[-60,1580],[-15,1480,'pts']]),
+    mk('beer','tb','set',350,'ml',6,'A',[[-70,1180],[-20,1240],[-1,1198]]),
+    mk('beer','tb','box',350,'ml',24,'B',[[-45,4580],[-6,4480]])
+  ];
+}
+
+/* ========== 言葉・見た目をあてる ========== */
+function pickLang(){ const n = (navigator.language || 'ja').toLowerCase(); return SET.lang || (n.startsWith('ja') ? 'ja' : n.startsWith('de') ? 'de' : 'en'); }
+function applyLang(){
+  LANG = pickLang(); document.documentElement.lang = LANG; document.title = t('app');
+  document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => e.placeholder = t(e.dataset.i18nPh));
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
+  $('f_period').innerHTML = [0, 31, 92, 183, 366].map(d => `<option value="${d}">${esc(t('p_' + d))}</option>`).join('');
+  $('f_period').value = F.period;
+  $('f_sort').innerHTML = ['up','down','price','new'].map(k => `<option value="${k}">${esc(t('s_' + k))}</option>`).join('');
+  $('f_sort').value = F.sort;
+  $('s_lang').value = SET.lang;
+  drawBasis(); drawList(); drawQuick(); drawTools(); if (sheetState) drawSheet();
+}
+const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+function applyTheme(){
+  const l = SET.theme === 'light' || (SET.theme !== 'dark' && mq && mq.matches);
+  document.documentElement.classList.toggle('light', !!l);
+  document.querySelector('meta[name=theme-color]').content = l ? '#f5f3f0' : '#171615';
+  document.querySelectorAll('#s_theme button').forEach(b => b.classList.toggle('on', b.dataset.t === SET.theme));
+}
+if (mq && mq.addEventListener) mq.addEventListener('change', applyTheme);
+function drawBasis(){
+  [['bw','w'],['bv','v'],['qbw','w'],['qbv','v'],['s_bw','w'],['s_bv','v']].forEach(([id, k]) => {
+    $(id).innerHTML = BASIS[k].map(b => `<option value="${b[0]}"${b[0] === SET['b' + k] ? ' selected' : ''}>${b[0]}</option>`).join('');
+    $(id).setAttribute('aria-label', t('k_' + k));
+  });
+  $('bc').textContent = '· ' + t('one');
+}
+function setBasis(k, v){ SET['b' + k] = v; saveSet(); drawBasis(); drawList(); calcQuick(); if (sheetState) drawSheet(); }
+[['bw','w'],['bv','v'],['qbw','w'],['qbv','v'],['s_bw','w'],['s_bv','v']].forEach(([id, k]) => $(id).addEventListener('change', e => setBasis(k, e.target.value)));
+
+/* ========== 画面の切り替え ========== */
+let page = 'rec';
+function show(p){
+  page = p;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.dataset.p !== p);
+  $('b_set').classList.toggle('on', p === 'set');
+  if (p === 'set') { $('s_msg').textContent = ''; }
+  window.scrollTo(0, 0);
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.p); };
+$('b_set').onclick = () => show(page === 'set' ? 'rec' : 'set');
+
+/* ========== 一覧 ========== */
+const F = Object.assign({q:'', tag:'', store:'', period:0, sort:'up', view:'name'}, LS.get('tanka_view', {}));
+F.q = ''; F.tag = ''; F.store = '';
+const saveF = () => LS.set('tanka_view', {period: F.period, sort: F.sort, view: F.view});
+const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, LOC()));
+const allTags = () => uniq(recs.flatMap(r => r.tags));
+function drawList(){
+  // しぼり込みの部品
+  const tags = allTags(); if (F.tag && !tags.includes(F.tag)) F.tag = '';
+  $('f_tags').innerHTML = `<button class="chip${F.tag ? '' : ' on'}" data-tag="" type="button">${esc(t('all_tags'))}</button>` + tags.map(x => `<button class="chip${x === F.tag ? ' on' : ''}" data-tag="${esc(x)}" type="button">${esc(x)}</button>`).join('');
+  $('f_tags').hidden = !tags.length;
+  const stores = uniq(recs.map(r => r.store)); if (F.store && !stores.includes(F.store)) F.store = '';
+  $('f_store').innerHTML = `<option value="">${esc(t('all_stores'))}</option>` + stores.map(x => `<option${x === F.store ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  document.querySelectorAll('#f_view button').forEach(b => b.classList.toggle('on', b.dataset.v === F.view));
+  $('fbox').querySelectorAll('.chips,.flt,.mode,.basis').forEach(e => { if (e.id !== 'f_tags') e.hidden = !recs.length; });
+  $('oldnote').hidden = !recs.length;
+  const box = $('list');
+  if (!recs.length) { box.innerHTML = `<div class="card empty">${esc(t('empty'))}<br><button class="btn ghost sm" data-sample type="button">${esc(t('sample_btn'))}</button></div>`; return; }
+  const q = F.q.trim().toLowerCase();
+  let rows = recs.map(r => { const L = latest(r); return {r, cur: L.cur, prev: L.prev, up: unitPrice(L.cur.price, r.amt, r.unit, r.cnt), age: ageDays(L.cur.date)}; })
+    .filter(x => (!q || [x.r.name, x.r.store, x.r.place, x.r.memo, ...x.r.tags].some(s => (s || '').toLowerCase().includes(q)))
+      && (!F.tag || x.r.tags.includes(F.tag)) && (!F.store || x.r.store === F.store) && (!+F.period || x.age <= +F.period));
+  if (!rows.length) { box.innerHTML = `<div class="card empty">${esc(t('empty_f'))}</div>`; return; }
+  const by = {up: (a, b) => a.up.v - b.up.v, down: (a, b) => b.up.v - a.up.v, price: (a, b) => a.cur.price - b.cur.price, new: (a, b) => b.cur.date.localeCompare(a.cur.date) || (b.cur.t || 0) - (a.cur.t || 0)}[F.sort];
+  const item = (x, rank, best) => {
+    const r = x.r;
+    return `<button class="rec${x.age > 183 ? ' old' : ''}${best ? ' best' : ''}" data-open="${esc(r.id)}" type="button">${rank ? `<span class="rk">${rank}</span>` : ''}
+      <span class="rb"><span class="rn">${esc(r.name)}<span class="sale">${esc(t('sl')[r.sale] || '')}</span></span>
+      <span class="rm" style="display:block">${fmt(r.amt, 2)}${esc(uname(r.unit))}${r.cnt > 1 ? ` × ${fmt(r.cnt, 0)}` : ''} · ${esc(r.store || t('no_store'))}${placeTxt(r.place)}</span>
+      <span class="rm wrap" style="display:block"><span class="pr">${yen(x.cur.price, 0)}</span> · ${fdate(x.cur.date)}${diffHtml(x.cur, x.prev)}</span></span>
+      <span class="rp">${best ? `<span class="bestlbl">${esc(t('best'))}</span>` : ''}<b>${yen(x.up.v)}</b><small>${esc(perLabel(x.up.kind))}</small></span></button>`;
+  };
+  if (F.view === 'all') { box.innerHTML = '<div class="list">' + rows.sort(by).map(x => item(x)).join('') + '</div>'; return; }
+  // 商品ごと・タグごと：まとまりの中で単価の安い順に 1・2・3…（種類が混ざったら種類ごとに順位）
+  const g = new Map();
+  rows.forEach(x => { const keys = F.view === 'tag' ? (x.r.tags.length ? x.r.tags : [t('no_tag')]) : [x.r.name.trim()]; keys.forEach(k => { if (!g.has(k)) g.set(k, []); g.get(k).push(x); }); });
+  box.innerHTML = [...g.keys()].sort((a, b) => a.localeCompare(b, LOC())).map(k => {
+    const rs = g.get(k), kinds = new Set(rs.map(x => x.up.kind)), rank = new Map();
+    kinds.forEach(kd => rs.filter(x => x.up.kind === kd).sort((a, b) => a.up.v - b.up.v).forEach((x, i) => rank.set(x, i + 1)));
+    const many = rs.length > 1;
+    return `<div class="gh">${esc(k)} <small>${esc(t('cnt_items', {n: rs.length}))}</small></div>${kinds.size > 1 ? `<div class="warn">${esc(t('mixed'))}</div>` : ''}<div class="list">`
+      + rs.slice().sort(by).map(x => item(x, many ? rank.get(x) : 0, many && rank.get(x) === 1)).join('') + '</div>';
+  }).join('');
+}
+$('f_q').addEventListener('input', e => { F.q = e.target.value; drawList(); });
+$('f_tags').addEventListener('click', e => { const b = e.target.closest('[data-tag]'); if (!b) return; F.tag = b.dataset.tag; drawList(); });
+$('f_store').addEventListener('change', e => { F.store = e.target.value; drawList(); });
+$('f_period').addEventListener('change', e => { F.period = +e.target.value; saveF(); drawList(); });
+$('f_sort').addEventListener('change', e => { F.sort = e.target.value; saveF(); drawList(); });
+$('f_view').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.view = b.dataset.v; saveF(); drawList(); });
+$('list').addEventListener('click', e => {
+  if (e.target.closest('[data-sample]')) return addSample();
+  const b = e.target.closest('[data-open]'); if (b) openSheet({kind: 'detail', id: b.dataset.open});
+});
+$('b_add').onclick = () => openSheet({kind: 'form', draft: blankDraft()});
+
+/* ========== 前面の画面（記録の中身・入力） ========== */
+let sheetState = null;
+function openSheet(s){ sheetState = s; $('sheet').hidden = false; document.body.style.overflow = 'hidden'; drawSheet(); $('sheet').scrollTop = 0; }
+function closeSheet(){ sheetState = null; $('sheet').hidden = true; $('sheet').innerHTML = ''; document.body.style.overflow = ''; drawList(); }
+function drawSheet(){ if (!sheetState) return; if (sheetState.kind === 'detail') drawDetail(); else drawForm(); }
+function chartSvg(h){
+  if (h.length < 2) return '';
+  const W = 340, H = 110, L = 52, R = 10, T = 12, B = 24;
+  const ts = h.map(x => new Date(x.date + 'T12:00:00').getTime()), ps = h.map(x => x.price);
+  let t0 = Math.min(...ts), t1 = Math.max(...ts); if (t1 === t0) { t0 -= 864e5; t1 += 864e5; }
+  let p0 = Math.min(...ps), p1 = Math.max(...ps); if (p1 === p0) { p0 -= 1; p1 += 1; }
+  const X = v => L + (v - t0) / (t1 - t0) * (W - L - R), Y = v => T + (1 - (v - p0) / (p1 - p0)) * (H - T - B);
+  const pts = h.map((x, i) => `${X(ts[i]).toFixed(1)},${Y(ps[i]).toFixed(1)}`);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('history', {n: h.length}))}">
+    <line x1="${L}" y1="${Y(p1)}" x2="${W - R}" y2="${Y(p1)}" stroke="var(--line)" stroke-dasharray="3 3"/><line x1="${L}" y1="${Y(p0)}" x2="${W - R}" y2="${Y(p0)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+    <text x="${L - 6}" y="${Y(p1) + 4}" text-anchor="end" font-size="11" fill="var(--sub)">${esc(yen(Math.max(...ps), 0))}</text>
+    <text x="${L - 6}" y="${Y(p0) + 4}" text-anchor="end" font-size="11" fill="var(--sub)">${esc(yen(Math.min(...ps), 0))}</text>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map(p => { const [x, y] = p.split(','); return `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>`; }).join('')}
+    <text x="${L}" y="${H - 6}" font-size="11" fill="var(--sub)">${esc(fdate(h[0].date))}</text>
+    <text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="11" fill="var(--sub)">${esc(fdate(h[h.length - 1].date))}</text></svg>`;
+}
+function drawDetail(){
+  const r = recs.find(x => x.id === sheetState.id); if (!r) return closeSheet();
+  const h = histSorted(r), L = latest(r), up = unitPrice(L.cur.price, r.amt, r.unit, r.cnt);
+  const pd = sheetState.pd || {price: '', date: today(), note: ''};
+  sheetState.pd = pd;
+  const rows = h.map((x, i) => ({x, prev: h[i - 1]})).reverse();
+  $('sheet').innerHTML = `<div class="sh"><div class="hd"><button class="lnk" data-close type="button">${esc(t('back'))}</button><b>${esc(r.name)}</b><button class="lnk r" data-edit type="button">${esc(t('edit'))}</button></div></div>
+  <main>
+    <div class="card">
+      <div class="facts"><b>${fmt(r.amt, 2)}${esc(uname(r.unit))}${r.cnt > 1 ? ` × ${fmt(r.cnt, 0)}` : ''}</b> · ${esc(t('sl')[r.sale])}<br>${esc(r.store || t('no_store'))}${placeTxt(r.place)}</div>
+      ${r.tags.length ? `<div style="margin-top:6px">${r.tags.map(x => `<span class="tagv">${esc(x)}</span>`).join('')}</div>` : ''}
+      ${r.memo ? `<p class="sub" style="margin-top:4px">${esc(r.memo)}</p>` : ''}
+      <div class="big"><div><div class="bp" id="d_price">${yen(L.cur.price, 0)}</div><div class="sub" style="margin:0">${fdate(L.cur.date)}${diffHtml(L.cur, L.prev).replace('class="df', 'id="d_diff" class="df')}</div></div>
+        <div class="bu"><small>${esc(t('unitp'))} · ${esc(perLabel(up.kind))}</small><b id="d_up">${yen(up.v)}</b></div></div>
+    </div>
+    <div class="card"><h2>${esc(t('change_price'))}</h2>
+      <div class="g2"><div><label class="f" for="d_np">${esc(t('new_price'))}</label><input id="d_np" inputmode="decimal" value="${esc(pd.price)}" placeholder="${esc(String(L.cur.price))}"></div>
+        <div><label class="f" for="d_nd">${esc(t('date'))}</label><input id="d_nd" type="date" value="${esc(pd.date)}"></div></div>
+      <div style="margin-top:8px"><label class="f" for="d_nn">${esc(t('note_opt'))}</label><input id="d_nn" value="${esc(pd.note)}"></div>
+      <div class="g2" style="margin-top:8px;align-items:center"><div class="prev" id="d_nup"></div><button class="btn" id="d_go" type="button">${esc(t('enter'))}</button></div>
+      <div class="msg" id="d_msg"></div>
+    </div>
+    <div class="card"><h2 id="d_hn">${esc(t('history', {n: h.length}))}</h2>
+      ${chartSvg(h)}
+      <ul class="hl" id="d_hist">${rows.map(({x, prev}) => `<li class="${ageDays(x.date) > 183 ? 'old' : ''}"><span class="d">${fdate(x.date)}</span>
+        <span class="p"><b>${yen(x.price, 0)}</b><small>${yen(unitPrice(x.price, r.amt, r.unit, r.cnt).v)}</small>${diffHtml(x, prev)}</span>
+        <button class="x" data-delh="${esc(x.id)}" type="button" aria-label="×">×</button>${x.note ? `<span class="n">${esc(x.note)}</span>` : ''}</li>`).join('')}</ul>
+    </div>
+    <button class="btn danger wide" data-delrec type="button">${esc(t('del_rec'))}</button>
+  </main>`;
+  const nup = () => { const p = num($('d_np').value), u = unitPrice(p, r.amt, r.unit, r.cnt); $('d_nup').textContent = isFinite(u.v) ? `${perLabel(u.kind)} ${yen(u.v)}` : ''; };
+  $('d_np').addEventListener('input', e => { pd.price = e.target.value; nup(); });
+  $('d_nd').addEventListener('input', e => { pd.date = e.target.value; });
+  $('d_nn').addEventListener('input', e => { pd.note = e.target.value; });
+  $('d_np').addEventListener('keydown', e => { if (e.key === 'Enter') $('d_go').click(); });
+  nup();
+  $('d_go').onclick = () => {
+    const p = num(pd.price);
+    if (!ok(p)) { $('d_msg').textContent = t('need_price'); $('d_msg').className = 'msg bad'; return; }
+    r.hist.push({id: uid(), date: /^\d{4}-\d{2}-\d{2}$/.test(pd.date) ? pd.date : today(), price: p, note: pd.note.trim(), t: Date.now()});
+    save(); sheetState.pd = null; drawDetail();
+    $('d_msg').textContent = t('added') + ': ' + yen(p, 0); $('d_msg').className = 'msg';
+  };
+}
+$('sheet').addEventListener('click', e => {
+  if (!sheetState) return;
+  if (e.target.closest('[data-close]')) return closeSheet();
+  if (sheetState.kind === 'detail') {
+    const r = recs.find(x => x.id === sheetState.id); if (!r) return;
+    if (e.target.closest('[data-edit]')) return openSheet({kind: 'form', id: r.id, draft: draftFrom(r)});
+    const dh = e.target.closest('[data-delh]');
+    if (dh) {
+      const h = r.hist.find(x => x.id === dh.dataset.delh); if (!h) return;
+      if (r.hist.length <= 1) { alert(t('last_entry')); return; }
+      if (!confirm(t('del_entry_q', {date: fdate(h.date), price: yen(h.price, 0)}))) return;
+      r.hist = r.hist.filter(x => x !== h); save(); drawDetail(); return;
+    }
+    if (e.target.closest('[data-delrec]')) {
+      if (!confirm(t('del_rec_q', {name: r.name}))) return;
+      recs = recs.filter(x => x !== r); save(); closeSheet();
+    }
+  }
+});
+
+/* ---- 入力（足す・直す） ---- */
+const blankDraft = () => ({name: '', tags: [], tagin: '', sale: 'single', amt: '', unit: 'g', cnt: '', store: '', place: '', memo: '', price: '', date: today()});
+const draftFrom = r => ({name: r.name, tags: r.tags.slice(), tagin: '', sale: r.sale, amt: String(r.amt), unit: r.unit, cnt: r.cnt > 1 ? String(r.cnt) : '', store: r.store, place: r.place, memo: r.memo});
+function drawForm(){
+  const s = sheetState, d = s.draft, isNew = !s.id;
+  const dl = (id, arr) => `<datalist id="${id}">${uniq(arr).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+  $('sheet').innerHTML = `<div class="sh"><div class="hd"><button class="lnk" data-close type="button">${esc(t('cancel'))}</button><b>${esc(t(isNew ? 'new_rec' : 'edit_rec'))}</b><span class="lnk r"></span></div></div>
+  <main><div class="card stack">
+    <div><label class="f" for="e_name">${esc(t('name'))}</label><input id="e_name" list="dl_n" value="${esc(d.name)}" placeholder="${esc(t('name_ph'))}"></div>
+    <div><label class="f" for="e_tagin">${esc(t('tags'))}</label><div class="tagbox" id="e_tags"></div><div class="sugg" id="e_sugg"></div></div>
+    <div><label class="f" for="e_sale">${esc(t('sale'))}</label><select id="e_sale">${SALES.map(k => `<option value="${k}"${k === d.sale ? ' selected' : ''}>${esc(t('sl')[k])}</option>`).join('')}</select></div>
+    <div class="g3"><div><label class="f" for="e_amt">${esc(t('amt'))}</label><input id="e_amt" inputmode="decimal" value="${esc(d.amt)}" placeholder="500"></div>
+      <div><label class="f" for="e_unit">${esc(t('unit'))}</label><select id="e_unit">${unitOpts(d.unit)}</select></div>
+      <div><label class="f" for="e_cnt">${esc(t('cnt'))}</label><input id="e_cnt" inputmode="numeric" value="${esc(d.cnt)}" placeholder="1"></div></div>
+    ${isNew ? `<div class="g2"><div><label class="f" for="e_price">${esc(t('first_price'))}</label><input id="e_price" inputmode="decimal" value="${esc(d.price)}" placeholder="198"></div>
+      <div><label class="f" for="e_date">${esc(t('date'))}</label><input id="e_date" type="date" value="${esc(d.date)}"></div></div>
+      <div><label class="f">${esc(t('unitp'))}</label><div class="prev" id="e_up">―</div></div>` : ''}
+    <div class="g2"><div><label class="f" for="e_store">${esc(t('store'))}</label><input id="e_store" list="dl_s" value="${esc(d.store)}" placeholder="${esc(t('store_ph'))}"></div>
+      <div><label class="f" for="e_place">${esc(t('place'))}</label><input id="e_place" list="dl_p" value="${esc(d.place)}" placeholder="${esc(t('place_ph'))}"></div></div>
+    <div><label class="f" for="e_memo">${esc(t('memo'))}</label><textarea id="e_memo" rows="2">${esc(d.memo)}</textarea></div>
+    <button class="btn wide" id="e_save" type="button">${esc(t('save'))}</button>
+    <div class="msg bad" id="e_msg"></div>
+  </div></main>${dl('dl_n', recs.map(r => r.name))}${dl('dl_s', recs.map(r => r.store))}${dl('dl_p', recs.map(r => r.place))}`;
+  const drawTags = () => {
+    $('e_tags').innerHTML = d.tags.map((x, i) => `<span class="tg">${esc(x)}<button data-rmtag="${i}" type="button" aria-label="×">×</button></span>`).join('')
+      + `<input id="e_tagin" value="${esc(d.tagin)}" placeholder="${esc(t('tag_ph'))}" enterkeyhint="done">`;
+    const q = d.tagin.trim().toLowerCase();
+    $('e_sugg').innerHTML = allTags().filter(x => !d.tags.includes(x) && (!q || x.toLowerCase().includes(q))).slice(0, 12).map(x => `<button class="chip" data-addtag="${esc(x)}" type="button">＋ ${esc(x)}</button>`).join('');
+    const ti = $('e_tagin');
+    ti.addEventListener('input', e => { const v = e.target.value; if (/[,、，]$/.test(v)) { addTag(v.slice(0, -1)); return; } d.tagin = v; drawSugg(); });
+    ti.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTag(d.tagin); } else if (e.key === 'Backspace' && !ti.value && d.tags.length) { d.tags.pop(); drawTags(); $('e_tagin').focus(); } });
+  };
+  const drawSugg = () => { const q = d.tagin.trim().toLowerCase(); $('e_sugg').innerHTML = allTags().filter(x => !d.tags.includes(x) && (!q || x.toLowerCase().includes(q))).slice(0, 12).map(x => `<button class="chip" data-addtag="${esc(x)}" type="button">＋ ${esc(x)}</button>`).join(''); };
+  const addTag = v => { v = String(v).trim(); if (v && !d.tags.includes(v)) d.tags.push(v); d.tagin = ''; drawTags(); $('e_tagin').focus(); };
+  drawTags();
+  $('e_tags').addEventListener('click', e => { const b = e.target.closest('[data-rmtag]'); if (b) { d.tags.splice(+b.dataset.rmtag, 1); drawTags(); } else if (e.target === $('e_tags')) $('e_tagin').focus(); });
+  $('e_sugg').addEventListener('click', e => { const b = e.target.closest('[data-addtag]'); if (b) addTag(b.dataset.addtag); });
+  const upd = () => { if (!isNew) return; const u = unitPrice(num(d.price), num(d.amt), d.unit, num(d.cnt)); $('e_up').textContent = isFinite(u.v) ? `${perLabel(u.kind)} ${yen(u.v)}` : '―'; };
+  [['e_name','name'],['e_amt','amt'],['e_cnt','cnt'],['e_store','store'],['e_place','place'],['e_memo','memo'],['e_price','price'],['e_date','date']].forEach(([id, k]) => { const el = $(id); if (el) el.addEventListener('input', e => { d[k] = e.target.value; upd(); }); });
+  [['e_sale','sale'],['e_unit','unit']].forEach(([id, k]) => $(id).addEventListener('change', e => { d[k] = e.target.value; upd(); }));
+  upd();
+  $('e_save').onclick = () => {
+    if (d.tagin.trim()) { if (!d.tags.includes(d.tagin.trim())) d.tags.push(d.tagin.trim()); d.tagin = ''; }
+    const name = d.name.trim(), amt = num(d.amt), cnt = num(d.cnt), price = num(d.price);
+    if (!name || !ok(amt) || (isNew && !ok(price))) { $('e_msg').textContent = t(isNew ? 'need' : 'need_e'); return; }
+    const base = {name, tags: d.tags.slice(), sale: d.sale, amt, unit: d.unit, cnt: ok(cnt) ? Math.round(cnt) || 1 : 1, store: d.store.trim(), place: d.place.trim(), memo: d.memo.trim()};
+    if (isNew) {
+      const r = Object.assign({id: uid(), created: Date.now(), hist: [{id: uid(), date: /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : today(), price, note: '', t: Date.now()}]}, base);
+      recs.push(r); save(); if (page !== 'rec') show('rec'); openSheet({kind: 'detail', id: r.id});
+    } else {
+      const r = recs.find(x => x.id === s.id); if (r) Object.assign(r, base); save(); openSheet({kind: 'detail', id: s.id});
+    }
+  };
+}
+
+/* ========== すぐ比べる ========== */
+const L5 = 'ABCDE';
+const qBlank = u => ({p: '', a: '', u: u || 'ml', n: ''});
+let quick = LS.get('tanka_quick', null) || [qBlank(), qBlank()];
+function drawQuick(){
+  $('q_list').innerHTML = quick.map((r, i) => `<div class="it" data-i="${i}"><span class="tag">${L5[i]}</span>${quick.length > 2 ? `<button class="del" data-del="${i}" type="button" aria-label="×">×</button>` : ''}
+    <div class="q4"><div><label class="f">${esc(t('price'))}</label><input data-k="p" inputmode="decimal" value="${esc(r.p)}" placeholder="198"></div>
+    <div><label class="f">${esc(t('amt'))}</label><input data-k="a" inputmode="decimal" value="${esc(r.a)}" placeholder="500"></div>
+    <div><label class="f">${esc(t('unit'))}</label><select data-k="u">${unitOpts(r.u)}</select></div>
+    <div><label class="f">${esc(t('cnt'))}</label><input data-k="n" inputmode="numeric" value="${esc(r.n)}" placeholder="1"></div></div>
+    <div class="res"><span class="up"></span><span class="rk2"></span><button class="keep" data-keep="${i}" type="button" hidden>${esc(t('q_keep'))}</button></div></div>`).join('');
+  $('q_add').hidden = quick.length >= 5;
+  calcQuick();
+}
+function calcQuick(){
+  const rs = quick.map(r => unitPrice(num(r.p), num(r.a), r.u, num(r.n)));
+  const kinds = new Set(rs.filter(r => isFinite(r.v)).map(r => r.kind));
+  const w = $('q_warn'); w.hidden = kinds.size <= 1; w.textContent = t('q_mixed');
+  const vals = rs.map(r => r.v).filter(isFinite), best = vals.length ? Math.min(...vals) : NaN, cmpOk = kinds.size === 1 && vals.length >= 2;
+  document.querySelectorAll('#q_list .it').forEach((el, i) => {
+    const r = rs[i]; el.classList.toggle('best', cmpOk && r.v === best);
+    el.querySelector('.up').innerHTML = isFinite(r.v) ? `${esc(perLabel(r.kind))} <b>${yen(r.v)}</b>` : `<span class="sub" style="margin:0">${esc(t('q_need'))}</span>`;
+    el.querySelector('.rk2').textContent = !cmpOk || !isFinite(r.v) ? '' : r.v === best ? t('best') : t('pct_higher', {p: fmt((r.v / best - 1) * 100, 1)});
+    el.querySelector('.keep').hidden = !isFinite(r.v);
+  });
+  LS.set('tanka_quick', quick);
+}
+['input','change'].forEach(ev => $('q_list').addEventListener(ev, e => { const it = e.target.closest('.it'), k = e.target.dataset.k; if (!it || !k) return; quick[+it.dataset.i][k] = e.target.value; calcQuick(); }));
+$('q_list').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'); if (d) { quick.splice(+d.dataset.del, 1); drawQuick(); return; }
+  const k = e.target.closest('[data-keep]'); if (!k) return;
+  const r = quick[+k.dataset.keep];
+  openSheet({kind: 'form', draft: Object.assign(blankDraft(), {price: r.p, amt: r.a, unit: r.u, cnt: r.n})});
+});
+$('q_add').onclick = () => { if (quick.length < 5) { quick.push(qBlank((quick[quick.length - 1] || {}).u)); drawQuick(); } };
+$('q_clr').onclick = () => { quick = [qBlank(), qBlank()]; drawQuick(); };
+
+/* ========== おまけ（対比・何対何・割合） ========== */
+const PK = ['p_a','p_b','p_c','p_d'];
+function calcProp(){
+  const v = PK.map(k => num($(k).value)), empty = v.map((x, i) => isFinite(x) ? -1 : i).filter(i => i >= 0), ans = $('p_ans');
+  if (empty.length !== 1) { ans.textContent = t(empty.length === 0 ? 'r_need_empty' : 'r_need3'); return; }
+  const [a, b, c, d] = v, i = empty[0];
+  const r = i === 0 ? b * c / d : i === 1 ? a * d / c : i === 2 ? a * d / b : b * c / a;   // a/b = c/d
+  if (!isFinite(r)) { ans.textContent = t('div0'); return; }
+  const full = [a, b, c, d]; full[i] = r;
+  ans.innerHTML = `${['a','b','c','X'][i]} = <b>${fmt(r, 4)}</b><br><span class="sub" style="margin:0">${fmt(full[0], 4)} : ${fmt(full[1], 4)} = ${fmt(full[2], 4)} : ${fmt(full[3], 4)}</span>`;
+}
+PK.forEach(k => $(k).addEventListener('input', calcProp));
+let rv = LS.get('tanka_rv', ['2','3','5']), rmode = 'sum';
+function drawR(){
+  $('r_in').innerHTML = rv.map((x, i) => (i ? '<span>:</span>' : '') + `<input data-i="${i}" inputmode="decimal" value="${esc(x)}" aria-label="${L5[i]}">`).join('');
+  $('r_which').innerHTML = rv.map((x, i) => `<option value="${i}">${L5[i]} (${esc(x) || '―'})</option>`).join('');
+  $('r_add').hidden = rv.length >= 5; $('r_sub').hidden = rv.length <= 2;
+  calcR();
+}
+function calcR(){
+  const v = rv.map(num), tot = v.reduce((s, x) => s + (isFinite(x) ? x : 0), 0), tb = $('r_tb');
+  if (!v.every(isFinite) || tot <= 0) { tb.innerHTML = `<tr><td class="sub">${esc(t('n_need'))}</td></tr>`; return; }
+  let k = NaN;
+  if (rmode === 'sum') { const s = num($('r_sum').value); if (isFinite(s)) k = s / tot; }
+  else { const w = +$('r_which').value, o = num($('r_one').value); if (isFinite(o) && v[w]) k = o / v[w]; }
+  tb.innerHTML = `<tr><th></th><th>${esc(t('th_ratio'))}</th><th>${esc(t('th_share'))}</th><th>${esc(t(rmode === 'sum' ? 'th_split' : 'th_then'))}</th></tr>`
+    + v.map((x, i) => `<tr><td><b>${L5[i]}</b></td><td>${fmt(x, 4)}</td><td>${fmt(x / tot * 100, 1)}%</td><td><b>${isFinite(k) ? fmt(x * k, 2) : '―'}</b></td></tr>`).join('')
+    + `<tr><td>${esc(t('n_total'))}</td><td>${fmt(tot, 4)}</td><td>100%</td><td><b>${isFinite(k) ? fmt(tot * k, 2) : '―'}</b></td></tr>`;
+  LS.set('tanka_rv', rv);
+}
+$('r_in').addEventListener('input', e => { const i = e.target.dataset.i; if (i == null) return; rv[+i] = e.target.value; const o = $('r_which').options[+i]; if (o) o.textContent = `${L5[+i]} (${e.target.value || '―'})`; calcR(); });
+$('r_add').onclick = () => { if (rv.length < 5) { rv.push('1'); drawR(); } };
+$('r_sub').onclick = () => { if (rv.length > 2) { rv.pop(); drawR(); } };
+$('r_mode').onclick = e => { const b = e.target.closest('button'); if (!b) return; rmode = b.dataset.m; document.querySelectorAll('#r_mode button').forEach(x => x.classList.toggle('on', x === b)); $('r_sumrow').hidden = rmode !== 'sum'; $('r_onerow').hidden = rmode !== 'one'; calcR(); };
+['r_sum','r_one'].forEach(k => $(k).addEventListener('input', calcR)); $('r_which').addEventListener('change', calcR);
+let cmode = 'pct';
+function calcC(){
+  const a = num($('c_1').value), b = num($('c_2').value), ans = $('c_ans'), lb = t('pc_l')[cmode];
+  $('c_l1').textContent = lb[0]; $('c_l2').textContent = lb[1];
+  if (!isFinite(a) || !isFinite(b)) { ans.textContent = t('pc_need2'); return; }
+  if (cmode === 'pct') ans.innerHTML = b ? t('pc_r_pct', {a: fmt(a, 4), b: fmt(b, 4), r: fmt(a / b * 100, 2)}) : esc(t('div0'));
+  if (cmode === 'of') ans.innerHTML = t('pc_r_of', {x: fmt(a, 4), p: fmt(b, 4), r: fmt(a * b / 100, 4)});
+  if (cmode === 'chg') { if (!a) { ans.textContent = t('pc_zero'); return; } const c = (b / a - 1) * 100; ans.innerHTML = t('pc_r_chg', {a: fmt(a, 4), b: fmt(b, 4), c: (c >= 0 ? '+' : '') + fmt(c, 2)}); }
+}
+$('c_mode').onclick = e => { const b = e.target.closest('button'); if (!b) return; cmode = b.dataset.m; document.querySelectorAll('#c_mode button').forEach(x => x.classList.toggle('on', x === b)); calcC(); };
+['c_1','c_2'].forEach(k => $(k).addEventListener('input', calcC));
+function drawTools(){ calcProp(); drawR(); calcC(); }
+
+/* ========== 設定 ========== */
+const smsg = (s, bad) => { $('s_msg').textContent = s; $('s_msg').className = 'msg' + (bad ? ' bad' : ''); };
+$('s_lang').addEventListener('change', e => { SET.lang = e.target.value; saveSet(); applyLang(); });
+$('s_theme').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SET.theme = b.dataset.t; saveSet(); applyTheme(); });
+function addSample(){
+  const s = sampleRecs();
+  if (recs.length && !confirm(t('sample_q', {n: s.length}))) return;
+  recs = recs.concat(s); save(); drawList(); smsg(t('sample_ok', {n: s.length}));
+}
+$('s_sample').onclick = addSample;
+$('s_exp').onclick = () => {
+  const data = {app: 'unitmemoz', version: 1, exported: new Date().toISOString(), settings: {bw: SET.bw, bv: SET.bv}, records: recs};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'}));
+  const a = document.createElement('a'); a.href = url; a.download = `unitmemoz-${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  smsg(t('exp_ok', {n: recs.length}));
+};
+$('s_impb').onclick = () => $('s_imp').click();
+$('s_imp').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  let list = null;
+  try { const j = JSON.parse(await f.text()); const arr = Array.isArray(j) ? j : j && j.records; if (Array.isArray(arr)) list = arr.map(normRec).filter(Boolean); } catch(err) {}
+  if (!list || !list.length) { smsg(t('imp_bad'), true); return; }
+  if (recs.length && !confirm(t('imp_q', {n: recs.length, m: list.length}))) return;
+  recs = list; save(); drawList(); smsg(t('imp_ok', {m: list.length}));
+});
+$('s_del').onclick = () => {
+  if (!recs.length) { smsg(t('delall_ok')); return; }
+  if (!confirm(t('delall_q'))) return;
+  recs = []; save(); drawList(); smsg(t('delall_ok'));
+};
+
+applyTheme(); applyLang(); show('rec');
+</script>
+</body></html>
