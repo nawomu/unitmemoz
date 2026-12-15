@@ -74,7 +74,7 @@ label.f{display:block;font-size:12px;color:var(--sub);margin:0 0 3px;white-space
 .basis{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--sub);flex-wrap:wrap}
 .basis select{width:auto;font-size:13px;padding:5px 4px}
 /* 一覧 */
-.gh{display:flex;align-items:baseline;gap:6px;font-size:15px;font-weight:700;margin:16px 2px 6px}
+.gh{overflow-wrap:anywhere;min-width:0;display:flex;align-items:baseline;gap:6px;font-size:15px;font-weight:700;margin:16px 2px 6px}
 .gh small{color:var(--sub);font-weight:400;font-size:12.5px}
 .gh:first-child{margin-top:4px}
 .list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -140,6 +140,7 @@ label.f{display:block;font-size:12px;color:var(--sub);margin:0 0 3px;white-space
 .it .del{position:absolute;top:2px;right:2px;width:36px;height:36px;color:var(--sub);font-size:18px}
 .q4{display:grid;grid-template-columns:1.15fr 1fr .9fr .8fr;gap:6px;margin-top:22px}
 .q4 select{padding:9px 2px}
+@media(max-width:350px){.q4{grid-template-columns:1fr 1fr}}
 .res{margin-top:8px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px;flex-wrap:wrap}
 .res b{font-size:17px}
 .res .rk2{font-weight:700;font-size:13px;color:var(--sub);white-space:nowrap}
@@ -275,7 +276,7 @@ ja:{app:'UnitMemoZ',tab_rec:'記録',tab_quick:'すぐ比べる',tab_tools:'お�
  basis_sub:'一覧と「すぐ比べる」の単価を、この量あたりで出します。数で売る物は1つあたりです。',
  data:'データ',data_sub:'記録はこの端末の中だけに保存します。サーバーには送りません。',export:'書き出す（JSON）',import:'読み込む（JSON）',
  imp_q:'読み込むと、今の記録（{n}件）は、読み込む記録（{m}件）に置き換わります。よいですか？',imp_ok:'{m}件を読み込みました。',
- imp_bad:'読み込めませんでした。このアプリで書き出した JSON を選んでください。',exp_ok:'書き出しました（{n}件）。',
+ imp_full:'件数が多すぎて保存できませんでした。元の記録のままです。',imp_bad:'読み込めませんでした。このアプリで書き出した JSON を選んでください。',exp_ok:'書き出しました（{n}件）。',
  sample_q:'見本のデータ（{n}件）を足しますか？',sample_ok:'見本のデータを{n}件入れました。',
  delall:'全部消す',delall_sub:'この端末の記録を全部消します。消す前に書き出しておくと、あとで戻せます。',delall_q:'記録を全部消しますか？もとに戻せません。',delall_ok:'全部消しました。',
  about:'UnitMemoZ 単価で比べる価格メモ 試作 0.1（BuyMemoZ の姉妹アプリ）',
@@ -308,7 +309,7 @@ en:{app:'UnitMemoZ',tab_rec:'Records',tab_quick:'Quick compare',tab_tools:'Extra
  basis_sub:'Unit prices in the list and in Quick compare use this amount. Items sold by count use per piece.',
  data:'Data',data_sub:'Records are stored only on this device. Nothing is sent to a server.',export:'Export (JSON)',import:'Import (JSON)',
  imp_q:'Importing replaces the current records ({n}) with the imported records ({m}). Continue?',imp_ok:'Imported {m} records.',
- imp_bad:'Could not import. Choose a JSON file exported from this app.',exp_ok:'Exported {n} records.',
+ imp_full:'Too much data to save. Your records are unchanged.',imp_bad:'Could not import. Choose a JSON file exported from this app.',exp_ok:'Exported {n} records.',
  sample_q:'Add sample data ({n} records)?',sample_ok:'Added {n} sample records.',
  delall:'Delete all',delall_sub:'Deletes all records on this device. Export first if you want to restore them later.',delall_q:'Delete all records? This cannot be undone.',delall_ok:'All records deleted.',
  about:'UnitMemoZ: Unit Price Compare, prototype 0.1 (sister app of BuyMemoZ)',
@@ -341,7 +342,7 @@ de:{app:'UnitMemoZ',tab_rec:'Einträge',tab_quick:'Vergleich',tab_tools:'Extras'
  basis_sub:'Grundpreise in der Liste und im Schnellvergleich beziehen sich auf diese Menge. Stückware: pro Stück.',
  data:'Daten',data_sub:'Einträge werden nur auf diesem Gerät gespeichert. Es wird nichts an einen Server gesendet.',export:'Exportieren (JSON)',import:'Importieren (JSON)',
  imp_q:'Beim Import werden die aktuellen Einträge ({n}) durch die importierten ({m}) ersetzt. Fortfahren?',imp_ok:'{m} Einträge importiert.',
- imp_bad:'Import nicht möglich. Bitte eine aus dieser App exportierte JSON-Datei wählen.',exp_ok:'{n} Einträge exportiert.',
+ imp_full:'Zu viele Daten zum Speichern. Deine Einträge sind unverändert.',imp_bad:'Import nicht möglich. Bitte eine aus dieser App exportierte JSON-Datei wählen.',exp_ok:'{n} Einträge exportiert.',
  sample_q:'Beispieldaten ({n} Einträge) hinzufügen?',sample_ok:'{n} Beispieleinträge hinzugefügt.',
  delall:'Alles löschen',delall_sub:'Löscht alle Einträge auf diesem Gerät. Vorher exportieren, um sie später wiederherzustellen.',delall_q:'Alle Einträge löschen? Das kann nicht rückgängig gemacht werden.',delall_ok:'Alle Einträge gelöscht.',
  about:'UnitMemoZ: Grundpreis-Vergleich, Prototyp 0.1 (Schwester-App von BuyMemoZ)',
@@ -355,11 +356,12 @@ const LOC = () => ({ja:'ja-JP', en:'en-US', de:'de-DE'})[LANG];
 /* ========== 道具 ========== */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num = v => { const n = parseFloat(String(v ?? '').replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，円¥€$\s]/g, '')); return isFinite(n) ? n : NaN; };
+// ドイツ語は 1,5 の「,」が小数点（calc.html と同じ決まり）
+const num = v => { let s = String(v ?? '').replace(/[０-９．，]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (LANG === 'de' && s.includes(',')) s = s.replace(/\./g, '').replace(/,/g, '.'); const n = parseFloat(s.replace(/[,円¥€$\s]/g, '')); return isFinite(n) ? n : NaN; };
 const ok = n => isFinite(n) && n > 0;
 const fmt = (n, d = 2) => isFinite(n) ? (+n.toFixed(d)).toLocaleString(LOC(), {maximumFractionDigits: d}) : '―';
 const yen = (n, d = 2) => !isFinite(n) ? '―' : LANG === 'ja' ? fmt(n, d) + '円' : LANG === 'de' ? fmt(n, d) + ' ¥' : '¥' + fmt(n, d);
-const LS = {get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }};
+const LS = {get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }};
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const dayAdd = n => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const ageDays = s => (Date.now() - new Date(s + 'T12:00:00')) / 864e5;
@@ -653,7 +655,7 @@ function drawForm(){
   drawTags();
   $('e_tags').addEventListener('click', e => { const b = e.target.closest('[data-rmtag]'); if (b) { d.tags.splice(+b.dataset.rmtag, 1); drawTags(); } else if (e.target === $('e_tags')) $('e_tagin').focus(); });
   $('e_sugg').addEventListener('click', e => { const b = e.target.closest('[data-addtag]'); if (b) addTag(b.dataset.addtag); });
-  const upd = () => { if (!isNew) return; const u = unitPrice(num(d.price), num(d.amt), d.unit, num(d.cnt)); $('e_up').textContent = isFinite(u.v) ? `${perLabel(u.kind)} ${yen(u.v)}` : '―'; };
+  const upd = () => { if (!isNew) return; const c = num(d.cnt), u = unitPrice(num(d.price), num(d.amt), d.unit, ok(c) ? Math.round(c) || 1 : 1); $('e_up').textContent = isFinite(u.v) ? `${perLabel(u.kind)} ${yen(u.v)}` : '―'; };
   [['e_name','name'],['e_amt','amt'],['e_cnt','cnt'],['e_store','store'],['e_place','place'],['e_memo','memo'],['e_price','price'],['e_date','date']].forEach(([id, k]) => { const el = $(id); if (el) el.addEventListener('input', e => { d[k] = e.target.value; upd(); }); });
   [['e_sale','sale'],['e_unit','unit']].forEach(([id, k]) => $(id).addEventListener('change', e => { d[k] = e.target.value; upd(); }));
   upd();
@@ -780,7 +782,9 @@ $('s_imp').addEventListener('change', async e => {
   try { const j = JSON.parse(await f.text()); const arr = Array.isArray(j) ? j : j && j.records; if (Array.isArray(arr)) list = arr.map(normRec).filter(Boolean); } catch(err) {}
   if (!list || !list.length) { smsg(t('imp_bad'), true); return; }
   if (recs.length && !confirm(t('imp_q', {n: recs.length, m: list.length}))) return;
-  recs = list; save(); drawList(); smsg(t('imp_ok', {m: list.length}));
+  const ids = new Set(); list.forEach(r => { if (ids.has(r.id)) r.id = uid(); ids.add(r.id); });   // 同じ id が2つあると、片方を直せない
+  const old = recs; recs = list; if (!save()) { recs = old; save(); smsg(t('imp_full'), true); return; }
+  drawList(); smsg(t('imp_ok', {m: list.length}));
 });
 $('s_del').onclick = () => {
   if (!recs.length) { smsg(t('delall_ok')); return; }
