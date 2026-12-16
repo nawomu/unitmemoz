@@ -276,7 +276,7 @@ ja:{app:'UnitMemoZ',tab_rec:'記録',tab_quick:'すぐ比べる',tab_tools:'お�
  basis_sub:'一覧と「すぐ比べる」の単価を、この量あたりで出します。数で売る物は1つあたりです。',
  data:'データ',data_sub:'記録はこの端末の中だけに保存します。サーバーには送りません。',export:'書き出す（JSON）',import:'読み込む（JSON）',
  imp_q:'読み込むと、今の記録（{n}件）は、読み込む記録（{m}件）に置き換わります。よいですか？',imp_ok:'{m}件を読み込みました。',
- imp_full:'件数が多すぎて保存できませんでした。元の記録のままです。',imp_bad:'読み込めませんでした。このアプリで書き出した JSON を選んでください。',exp_ok:'書き出しました（{n}件）。',
+ save_full:'端末の空きが足りず、保存できませんでした。',imp_full:'件数が多すぎて保存できませんでした。元の記録のままです。',imp_bad:'読み込めませんでした。このアプリで書き出した JSON を選んでください。',exp_ok:'書き出しました（{n}件）。',
  sample_q:'見本のデータ（{n}件）を足しますか？',sample_ok:'見本のデータを{n}件入れました。',
  delall:'全部消す',delall_sub:'この端末の記録を全部消します。消す前に書き出しておくと、あとで戻せます。',delall_q:'記録を全部消しますか？もとに戻せません。',delall_ok:'全部消しました。',
  about:'UnitMemoZ 単価で比べる価格メモ 試作 0.1（BuyMemoZ の姉妹アプリ）',
@@ -309,7 +309,7 @@ en:{app:'UnitMemoZ',tab_rec:'Records',tab_quick:'Quick compare',tab_tools:'Extra
  basis_sub:'Unit prices in the list and in Quick compare use this amount. Items sold by count use per piece.',
  data:'Data',data_sub:'Records are stored only on this device. Nothing is sent to a server.',export:'Export (JSON)',import:'Import (JSON)',
  imp_q:'Importing replaces the current records ({n}) with the imported records ({m}). Continue?',imp_ok:'Imported {m} records.',
- imp_full:'Too much data to save. Your records are unchanged.',imp_bad:'Could not import. Choose a JSON file exported from this app.',exp_ok:'Exported {n} records.',
+ save_full:'Not enough space on this device. Not saved.',imp_full:'Too much data to save. Your records are unchanged.',imp_bad:'Could not import. Choose a JSON file exported from this app.',exp_ok:'Exported {n} records.',
  sample_q:'Add sample data ({n} records)?',sample_ok:'Added {n} sample records.',
  delall:'Delete all',delall_sub:'Deletes all records on this device. Export first if you want to restore them later.',delall_q:'Delete all records? This cannot be undone.',delall_ok:'All records deleted.',
  about:'UnitMemoZ: Unit Price Compare, prototype 0.1 (sister app of BuyMemoZ)',
@@ -342,7 +342,7 @@ de:{app:'UnitMemoZ',tab_rec:'Einträge',tab_quick:'Vergleich',tab_tools:'Extras'
  basis_sub:'Grundpreise in der Liste und im Schnellvergleich beziehen sich auf diese Menge. Stückware: pro Stück.',
  data:'Daten',data_sub:'Einträge werden nur auf diesem Gerät gespeichert. Es wird nichts an einen Server gesendet.',export:'Exportieren (JSON)',import:'Importieren (JSON)',
  imp_q:'Beim Import werden die aktuellen Einträge ({n}) durch die importierten ({m}) ersetzt. Fortfahren?',imp_ok:'{m} Einträge importiert.',
- imp_full:'Zu viele Daten zum Speichern. Deine Einträge sind unverändert.',imp_bad:'Import nicht möglich. Bitte eine aus dieser App exportierte JSON-Datei wählen.',exp_ok:'{n} Einträge exportiert.',
+ save_full:'Nicht genug Speicher auf dem Gerät. Nicht gespeichert.',imp_full:'Zu viele Daten zum Speichern. Deine Einträge sind unverändert.',imp_bad:'Import nicht möglich. Bitte eine aus dieser App exportierte JSON-Datei wählen.',exp_ok:'{n} Einträge exportiert.',
  sample_q:'Beispieldaten ({n} Einträge) hinzufügen?',sample_ok:'{n} Beispieleinträge hinzugefügt.',
  delall:'Alles löschen',delall_sub:'Löscht alle Einträge auf diesem Gerät. Vorher exportieren, um sie später wiederherzustellen.',delall_q:'Alle Einträge löschen? Das kann nicht rückgängig gemacht werden.',delall_ok:'Alle Einträge gelöscht.',
  about:'UnitMemoZ: Grundpreis-Vergleich, Prototyp 0.1 (Schwester-App von BuyMemoZ)',
@@ -407,7 +407,7 @@ function normRec(r){
   const hist = r.hist.filter(h => h && ok(+h.price) && /^\d{4}-\d{2}-\d{2}$/.test(h.date || '')).map((h, i) => ({id: String(h.id || uid()), date: h.date, price: +h.price, note: String(h.note || ''), t: +h.t || i}));
   if (!hist.length || !U[r.unit] || !ok(+r.amt)) return null;
   return {id: String(r.id || uid()), name: String(r.name), tags: Array.isArray(r.tags) ? r.tags.map(String).filter(Boolean) : [], sale: SALES.includes(r.sale) ? r.sale : 'single',
-    amt: +r.amt, unit: r.unit, cnt: ok(+r.cnt) ? +r.cnt : 1, store: String(r.store || ''), place: String(r.place || ''), memo: String(r.memo || ''), hist, created: +r.created || Date.now()};
+    amt: +r.amt, unit: r.unit, cnt: ok(+r.cnt) ? Math.round(+r.cnt) || 1 : 1, store: String(r.store || ''), place: String(r.place || ''), memo: String(r.memo || ''), hist, created: +r.created || Date.now()};
 }
 
 /* ========== 見本のデータ ========== */
@@ -666,9 +666,9 @@ function drawForm(){
     const base = {name, tags: d.tags.slice(), sale: d.sale, amt, unit: d.unit, cnt: ok(cnt) ? Math.round(cnt) || 1 : 1, store: d.store.trim(), place: d.place.trim(), memo: d.memo.trim()};
     if (isNew) {
       const r = Object.assign({id: uid(), created: Date.now(), hist: [{id: uid(), date: /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : today(), price, note: '', t: Date.now()}]}, base);
-      recs.push(r); save(); if (page !== 'rec') show('rec'); openSheet({kind: 'detail', id: r.id});
+      recs.push(r); if (!save()) { recs.pop(); $('e_msg').textContent = t('save_full'); return; } if (page !== 'rec') show('rec'); openSheet({kind: 'detail', id: r.id});
     } else {
-      const r = recs.find(x => x.id === s.id); if (r) Object.assign(r, base); save(); openSheet({kind: 'detail', id: s.id});
+      const r = recs.find(x => x.id === s.id); if (r) { const was = Object.assign({}, r); Object.assign(r, base); if (!save()) { Object.assign(r, was); $('e_msg').textContent = t('save_full'); return; } } openSheet({kind: 'detail', id: s.id});
     }
   };
 }
@@ -769,7 +769,7 @@ function addSample(){
 }
 $('s_sample').onclick = addSample;
 $('s_exp').onclick = () => {
-  const data = {app: 'unitmemoz', version: 1, exported: new Date().toISOString(), settings: {bw: SET.bw, bv: SET.bv}, records: recs};
+  const data = {app: 'unitmemoz', version: 1, exported: new Date().toISOString(), records: recs};
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'}));
   const a = document.createElement('a'); a.href = url; a.download = `unitmemoz-${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
